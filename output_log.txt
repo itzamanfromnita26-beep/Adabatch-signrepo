@@ -1,0 +1,113 @@
+==========================================================================
+1. FUNCTIONAL TESTS  (real SHA-256 and Ed25519; PQ schemes not executed)
+==========================================================================
+   Merkle tree / path folding for N = 1..128 .............. passed
+   Gateway re-attestation, 1 signature check per batch .... passed
+   Attack suite (9 attacks x 500 trials, random N in {4,8,16,32,64}, fresh keys):
+      modified reading                         rejected  500 / 500
+      reading moved to another position        rejected  500 / 500
+      reading moved to another batch           rejected  500 / 500
+      reading moved to another device          rejected  500 / 500
+      replay of an old batch                   rejected  500 / 500
+      duplicate packet                         rejected  500 / 500
+      scheme-tag substitution                  rejected  500 / 500
+      window-size / path-length tampering      rejected  500 / 500
+      forged signature                         rejected  500 / 500
+   Attacks rejected: 4500 / 4500
+   Honest batches accepted: 13500 / 13500
+   -> ALL ATTACKS REJECTED, ALL HONEST BATCHES ACCEPTED
+
+   Measured overhead with real Ed25519 (bytes per reading, no payload):
+   [OK ] N=2: measured == Eq.(7): computed 64  | paper 64
+   [OK ] N=2: measured vs paper: computed 64  | paper 64
+   [OK ] N=8: measured == Eq.(7): computed 104  | paper 104
+   [OK ] N=8: measured vs paper: computed 104  | paper 104
+   [OK ] N=16: measured == Eq.(7): computed 132  | paper 132
+   [OK ] N=16: measured vs paper: computed 132  | paper 132
+   [OK ] N=64: measured == Eq.(7): computed 193  | paper 193
+   [OK ] N=64: measured vs paper: computed 193  | paper 193
+
+==========================================================================
+2. BANDWIDTH AND SIGNING WORK  (Eq. 6-7, Table III)   N=1: existing | N>1: AdaBatch-Sign
+==========================================================================
+Scheme             N=1     N=8    N=16    N=64   chg@64     kc N=1     kc N=64  speedup
+Ed25519             64     104     132     193  +201.6%         --          --       --
+Falcon-512         666     179     170     202   -69.6%     39,014       629.4    62.0x
+ML-DSA-44         2420     398     279     230   -90.5%      4,093        83.8    48.8x
+SLH-DSA-128s      7856    1078     619     315   -96.0%  7,495,604   117,138.7    64.0x
+
+   Break-even (Eq. 6):
+   [OK ] N=8: S must exceed (bytes): computed 109.7  | paper 110
+   [OK ] N=16: S must exceed (bytes): computed 136.5  | paper 137
+   Ed25519 (S=64 B) breaks even at N>=4? [False, False, False, False]  (must be all False for N>=4)
+   [OK ] N* for Falcon-512: computed 14.43  | paper 14
+   [OK ] N* for ML-DSA-44: computed 52.42  | paper 52
+   [OK ] N* for SLH-DSA-128s: computed 170.2  | paper 170
+
+   Fig. 2(a) values (bytes/reading), N = 1,2,4,...,128:
+      Ed25519       [64.0, 64.0, 80.0, 104.0, 132.0, 162.0, 193.0, 224.5]
+      Falcon-512    [666.0, 365.0, 230.5, 179.2, 169.6, 180.8, 202.4, 229.2]
+      ML-DSA-44     [2420.0, 1242.0, 669.0, 398.5, 279.2, 235.6, 229.8, 242.9]
+      SLH-DSA-128s  [7856.0, 3960.0, 2028.0, 1078.0, 619.0, 405.5, 314.8, 285.4]
+   [OK ] ML-DSA-44 at N=128: computed 242.9  | paper 242.9
+   [OK ] SLH-DSA-128s at N=128: computed 285.4  | paper 285.4
+
+==========================================================================
+3. MODELLED ENERGY PER READING, good link  (Eq. 4)   N=1: existing | N>1: AdaBatch-Sign
+==========================================================================
+   ML-DSA-44     mJ: [5.9185, 3.0179, 1.5908, 0.9028, 0.5844, 0.4508, 0.4096, 0.4146]
+   Falcon-512    mJ: [20.5726, 10.345, 5.2543, 2.7345, 1.5003, 0.9087, 0.6386, 0.5291]
+   SLH-DSA-128s  mJ: [3760.3716, 1880.2445, 940.2041, 470.2094, 235.2377, 117.7775, 59.0729, 29.7463]
+   [OK ] ML-DSA-44 N=1 (mJ): computed 5.918  | paper 5.918
+   [OK ] ML-DSA-44 N=64 (mJ): computed 0.4096  | paper 0.4096
+   [OK ] ML-DSA-44 saving at N=64 (%): computed 93.08  | paper 93.1
+   [OK ] Falcon-512 N=1 (mJ): computed 20.57  | paper 20.57
+   [OK ] Falcon-512 N=64 (mJ): computed 0.6386  | paper 0.6386
+   [OK ] SLH-DSA-128s N=1 (J): computed 3.76  | paper 3.76
+   [OK ] SLH-DSA-128s N=64 (mJ): computed 59.07  | paper 59.07
+   [OK ] Falcon/ML-DSA cross-over (uJ/B): computed 9.955  | paper 9.95
+
+==========================================================================
+4. ADAPTIVE POLICY (Alg. 3) AND 24-HOUR SCENARIO
+==========================================================================
+   Policy table T[(link, rate)] -> (scheme, N):
+      good    lambda=0.1  -> ML-DSA-44, N=4
+      good    lambda=1    -> ML-DSA-44, N=16
+      good    lambda=5    -> ML-DSA-44, N=64
+      medium  lambda=1    -> ML-DSA-44, N=16
+      poor    lambda=0.1  -> Falcon-512, N=4
+      poor    lambda=5    -> Falcon-512, N=32
+   [OK ] readings per day: computed 1.436e+05  | paper 143640
+   [OK ] adaptive energy (J/day): computed 197.6  | paper 197.6
+   [OK ] ML-DSA-44 N=1 (J/day): computed 2314  | paper 2314.4
+   [OK ] adaptive saving vs ML-DSA N=1 (%): computed 91.46  | paper 91.5
+   [OK ] Falcon-512 N=1 (J/day): computed 3358  | paper 3358
+   [OK ] largest always-feasible fixed N: computed 4  | paper 4
+   [OK ] ML-DSA-44 N=4 (J/day): computed 633.3  | paper 633.3
+   [OK ] adaptive saving vs that window (%): computed 68.8  | paper 68.8
+   [OK ] ML-DSA-44 N=16 (J/day): computed 252.9  | paper 252.9
+   [OK ]   violating slots, N=16: computed 9  | paper 9
+   [OK ] ML-DSA-44 N=64 (J/day): computed 197.9  | paper 197.9
+   [OK ]   violating slots, N=64: computed 18  | paper 18
+   Slots where the policy switches to Falcon-512: [8, 9, 24]  (paper: 8, 9, 24)
+
+==========================================================================
+SUMMARY: PROPOSED AdaBatch-Sign (N=64, good link) vs EXISTING scheme (N=1)
+==========================================================================
+Scheme                 Bytes/reading           Signing kcycles         Energy mJ/reading
+                existing -> AdaBatch      existing -> AdaBatch      existing -> AdaBatch
+ML-DSA-44           2420 -> 230            4,093 -> 83.8             5.918 -> 0.410     
+Falcon-512           666 -> 202           39,014 -> 629.4           20.573 -> 0.639     
+SLH-DSA-128s        7856 -> 315        7,495,604 -> 117,138.7     3760.372 -> 59.073    
+
+   24-hour scenario: AdaBatch-Sign (adaptive) = 197.6 J/day
+      existing ML-DSA-44 without batching   = 2314.4 J/day  -> 91.5% less
+      best fixed window meeting L_max (N=4) = 633.3 J/day  -> 68.8% less
+   Security tests of the proposed device/gateway: 4500/4500 attacks rejected, 13500/13500 honest batches accepted
+
+   Figures written to adabatch_out/ (fig2_overhead_energy.png, fig3_day.png)
+
+==========================================================================
+Comparisons with the paper that differ: 0
+Reminder: PQ signing is not executed; cycles are published pqm4 values; energy is model-based.
+==========================================================================
